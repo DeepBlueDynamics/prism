@@ -232,6 +232,25 @@ The evaluator records generated samples, lexical overlap, repetition, and a
 fail-closed quality gate. A checkpoint that fails the gate must not replace the
 grounded extractive drafter.
 
+## Fidelity stress testing
+
+After producing a safe embedding NPZ with `crossmodal-evaluate`, measure geometry,
+neighborhood, semantic-decoding, quantization, noise, PCA, and native MRL fidelity:
+
+```bash
+gvd fidelity-evaluate data/multimodal-cifar10/fixtures.json \
+  data/processed/cifar10-embeddings.npz \
+  data/processed/cifar10-fidelity.json
+```
+
+The split is stratified within every label/modality group. PCA is fitted only on
+the training portion. Reports include Wilson intervals, cosine distortion,
+top-1/5/10 neighbor retention, prediction agreement, residual outlier rates,
+float16/int8 quantization, and Gaussian-noise stress curves.
+
+See [the Lume integration analysis](docs/LUME_OVERLAP.md) for the boundary between
+Prism's research harness and Lume's Rust retrieval/runtime layer.
+
 ## Production notes and honest limits
 
 - PCA outliers are *linear-subspace residuals*, not necessarily semantic anomalies.
