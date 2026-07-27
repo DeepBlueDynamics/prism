@@ -1,4 +1,9 @@
-# Graph Vector Drafter
+# Prism
+
+Prism is a multimodal semantic indexing and decoding system. It maps text,
+images, audio, video, and documents into shared semantic geometry, organizes
+that geometry into graph communities, and translates it back into grounded
+human-readable labels or summaries.
 
 A runnable MVP of the six-stage hybrid retrieval/generation blueprint:
 
@@ -258,4 +263,3 @@ grounded extractive drafter.
 - `verifier.py`: grounded acceptance/fallback contract
 - `pipeline.py`: build, route, query, save, and load
 - `cli.py`: command-line orchestration
-# prism

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graph-vector-drafter"
+version = "0.1.0"
+description = "Hybrid PCA, graph-community, sparse-outlier, and vector-to-text retrieval pipeline"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+ml = ["torch>=2.2", "transformers>=4.44", "peft>=0.12", "accelerate>=0.33"]
+gemini = ["google-genai>=1.0"]
+books = ["pypdf>=5.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+gvd = "graph_vector_drafter.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
