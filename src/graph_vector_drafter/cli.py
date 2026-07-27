@@ -72,6 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
     train_drafter.add_argument("--prefix-tokens", type=int, default=8)
     train_drafter.add_argument("--seed", type=int, default=42)
     train_drafter.add_argument("--max-length", type=int, default=384)
+    train_drafter.add_argument("--work-id", action="append", dest="work_ids",
+                               help="train only this work_id; repeat for multiple works")
     train_drafter.add_argument("--mock-lm", action="store_true", help="use a small mock model and tokenizer for offline testing")
     crossmodal = sub.add_parser("crossmodal-evaluate", help="evaluate aligned text/image/audio embeddings")
     crossmodal.add_argument("manifest", help="JSON fixture manifest")
@@ -175,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed,
             max_length=args.max_length,
             mock_lm=args.mock_lm,
+            work_ids=args.work_ids,
         )
         print(json.dumps(report.get("final_metrics", {}), indent=2))
     elif args.command == "crossmodal-evaluate":
