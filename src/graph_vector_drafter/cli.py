@@ -102,6 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
     fidelity.add_argument("--test-fraction", type=float, default=0.2)
     fidelity.add_argument("--regularization", type=float, default=1e-2)
     fidelity.add_argument("--outlier-percentile", type=float, default=95.0)
+    fidelity.add_argument("--max-geometry-pairs", type=int, default=200_000)
+    fidelity.add_argument("--neighbor-block-size", type=int, default=256)
     stats = sub.add_parser("stats", help="show index statistics")
     stats.add_argument("index")
     return parser
@@ -207,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed, test_fraction=args.test_fraction,
             regularization=args.regularization,
             outlier_percentile=args.outlier_percentile,
+            max_geometry_pairs=args.max_geometry_pairs,
+            neighbor_block_size=args.neighbor_block_size,
         )
         print(json.dumps(report, indent=2))
     else:

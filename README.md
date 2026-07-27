@@ -251,6 +251,9 @@ float16/int8 quantization, and Gaussian-noise stress curves.
 See [the Lume integration analysis](docs/LUME_OVERLAP.md) for the boundary between
 Prism's research harness and Lume's Rust retrieval/runtime layer.
 
+The [10K fidelity report](docs/FIDELITY_10K.md) documents the scalable blocked
+evaluation, corpus provenance, measured results, and limitations.
+
 ## Production notes and honest limits
 
 - PCA outliers are *linear-subspace residuals*, not necessarily semantic anomalies.

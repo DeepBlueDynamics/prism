@@ -5,7 +5,7 @@ import json
 import numpy as np
 
 from graph_vector_drafter.crossmodal import CrossModalFixture, save_fixture_embeddings
-from graph_vector_drafter.fidelity import _balanced_split, run_fidelity_evaluation
+from graph_vector_drafter.fidelity import _balanced_split, _geometry, _neighbor_metrics, run_fidelity_evaluation
 
 
 def make_inputs(tmp_path):
@@ -53,3 +53,24 @@ def test_fidelity_report_covers_compression_quantization_and_noise(tmp_path):
         assert 0 <= item["geometry"]["cosine_pearson"] <= 1
         assert "neighbor_recall_at_10" in item["neighbors"]
         assert len(item["semantic"]["accuracy_wilson_95"]) == 2
+
+
+def test_scalable_metrics_sample_pairs_and_block_exact_neighbors():
+    rng = np.random.default_rng(7)
+    reference_train = rng.normal(size=(31, 12))
+    reference_test = rng.normal(size=(11, 12))
+    candidate_train = reference_train + rng.normal(0, .01, reference_train.shape)
+    candidate_test = reference_test + rng.normal(0, .01, reference_test.shape)
+    metrics = _neighbor_metrics(reference_train, reference_test, candidate_train, candidate_test,
+                                (1, 5, 10), block_size=3)
+    ref_order = np.argsort(-(reference_test / np.linalg.norm(reference_test, axis=1, keepdims=True)
+                             @ (reference_train / np.linalg.norm(reference_train, axis=1, keepdims=True)).T), axis=1)
+    got_order = np.argsort(-(candidate_test / np.linalg.norm(candidate_test, axis=1, keepdims=True)
+                             @ (candidate_train / np.linalg.norm(candidate_train, axis=1, keepdims=True)).T), axis=1)
+    for k in (1, 5, 10):
+        expected = np.mean([len(set(a[:k]) & set(b[:k])) / k for a, b in zip(ref_order, got_order)])
+        assert np.isclose(metrics[f"neighbor_recall_at_{k}"], expected)
+    geometry = _geometry(np.vstack([reference_train, reference_test]),
+                         np.vstack([candidate_train, candidate_test]), max_pairs=100, seed=7)
+    assert geometry["evaluated_pairs"] == 100
+    assert geometry["available_pairs"] == 861

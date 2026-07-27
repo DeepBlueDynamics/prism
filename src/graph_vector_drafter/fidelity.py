@@ -45,11 +45,19 @@ def _ranks(values: np.ndarray) -> np.ndarray:
     return ranks
 
 
-def _geometry(reference: np.ndarray, candidate: np.ndarray) -> dict[str, float]:
-    ref = _normalize(reference) @ _normalize(reference).T
-    got = _normalize(candidate) @ _normalize(candidate).T
-    upper = np.triu_indices(len(reference), 1)
-    ref_values, got_values = ref[upper], got[upper]
+def _geometry(reference: np.ndarray, candidate: np.ndarray, *, seed: int = 42,
+              max_pairs: int = 200_000) -> dict[str, float]:
+    reference, candidate = _normalize(reference), _normalize(candidate)
+    pair_count = len(reference) * (len(reference) - 1) // 2
+    if pair_count <= max_pairs:
+        left, right = np.triu_indices(len(reference), 1)
+    else:
+        rng = np.random.default_rng(seed)
+        left = rng.integers(0, len(reference), size=max_pairs)
+        right = rng.integers(0, len(reference) - 1, size=max_pairs)
+        right += right >= left
+    ref_values = np.sum(reference[left] * reference[right], axis=1)
+    got_values = np.sum(candidate[left] * candidate[right], axis=1)
     error = np.abs(ref_values - got_values)
     pearson = np.corrcoef(ref_values, got_values)[0, 1] if len(ref_values) > 1 else 1.0
     spearman = np.corrcoef(_ranks(ref_values), _ranks(got_values))[0, 1] if len(ref_values) > 1 else 1.0
@@ -59,20 +67,33 @@ def _geometry(reference: np.ndarray, candidate: np.ndarray) -> dict[str, float]:
         "cosine_mae": float(np.mean(error)),
         "cosine_error_p95": float(np.percentile(error, 95)),
         "cosine_error_max": float(np.max(error)),
+        "evaluated_pairs": int(len(ref_values)),
+        "available_pairs": int(pair_count),
     }
 
 
 def _neighbor_metrics(reference_train: np.ndarray, reference_test: np.ndarray,
                       candidate_train: np.ndarray, candidate_test: np.ndarray,
-                      ks: Sequence[int]) -> dict[str, float]:
-    ref_order = np.argsort(-(_normalize(reference_test) @ _normalize(reference_train).T), axis=1)
-    got_order = np.argsort(-(_normalize(candidate_test) @ _normalize(candidate_train).T), axis=1)
-    result = {}
-    for requested in ks:
-        k = min(int(requested), reference_train.shape[0])
-        overlaps = [len(set(a[:k]) & set(b[:k])) / k for a, b in zip(ref_order, got_order)]
-        result[f"neighbor_recall_at_{requested}"] = float(np.mean(overlaps))
-    return result
+                      ks: Sequence[int], block_size: int = 256) -> dict[str, float]:
+    reference_train, reference_test = _normalize(reference_train), _normalize(reference_test)
+    candidate_train, candidate_test = _normalize(candidate_train), _normalize(candidate_test)
+    actual = {int(requested): min(int(requested), reference_train.shape[0]) for requested in ks}
+    largest = max(actual.values())
+    totals = {requested: 0.0 for requested in actual}
+    for start in range(0, len(reference_test), block_size):
+        stop = min(start + block_size, len(reference_test))
+        ref_scores = reference_test[start:stop] @ reference_train.T
+        got_scores = candidate_test[start:stop] @ candidate_train.T
+        ref_top = np.argpartition(-ref_scores, largest - 1, axis=1)[:, :largest]
+        got_top = np.argpartition(-got_scores, largest - 1, axis=1)[:, :largest]
+        for requested, k in actual.items():
+            # Sort only the small top-k candidate pool, preserving exact recall
+            # while bounding the large score matrix to one query block.
+            ref = np.take_along_axis(ref_top, np.argsort(-np.take_along_axis(ref_scores, ref_top, axis=1), axis=1), axis=1)[:, :k]
+            got = np.take_along_axis(got_top, np.argsort(-np.take_along_axis(got_scores, got_top, axis=1), axis=1), axis=1)[:, :k]
+            totals[requested] += sum(len(set(a) & set(b)) / k for a, b in zip(ref, got))
+    return {f"neighbor_recall_at_{requested}": float(total / len(reference_test))
+            for requested, total in totals.items()}
 
 
 def _semantic(train_x, test_x, train_labels, test_labels, classes, regularization):
@@ -102,9 +123,13 @@ def run_fidelity_evaluation(
     test_fraction: float = 0.2,
     regularization: float = 1e-2,
     outlier_percentile: float = 95.0,
+    max_geometry_pairs: int = 200_000,
+    neighbor_block_size: int = 256,
 ) -> dict[str, Any]:
     if not 0 < test_fraction < 1:
         raise ValueError("test_fraction must be between zero and one")
+    if max_geometry_pairs < 1 or neighbor_block_size < 1:
+        raise ValueError("geometry pair limit and neighbor block size must be positive")
     vectors, labels, modalities = _load_embeddings(manifest, embeddings)
     train_mask, test_mask = _balanced_split(labels, modalities, seed, test_fraction)
     train, test = vectors[train_mask], vectors[test_mask]
@@ -126,8 +151,8 @@ def run_fidelity_evaluation(
         entry = {
             "method": name, "dimensions": int(dimension),
             "storage_bytes_per_vector_float32": int(dimension) * 4,
-            "geometry": _geometry(reference, combined),
-            "neighbors": _neighbor_metrics(train, test, transformed_train, transformed_test, (1, 5, 10)),
+            "geometry": _geometry(reference, combined, seed=seed, max_pairs=max_geometry_pairs),
+            "neighbors": _neighbor_metrics(train, test, transformed_train, transformed_test, (1, 5, 10), neighbor_block_size),
             "semantic": semantic,
         }
         if extra:
@@ -163,8 +188,8 @@ def run_fidelity_evaluation(
         quantization.append({
             "method": name,
             "storage_bytes_per_vector": vectors.shape[1] * bytes_per_dimension,
-            "geometry": _geometry(vectors, converted),
-            "neighbors": _neighbor_metrics(train, test, candidate_train, candidate_test, (1, 5, 10)),
+            "geometry": _geometry(vectors, converted, seed=seed, max_pairs=max_geometry_pairs),
+            "neighbors": _neighbor_metrics(train, test, candidate_train, candidate_test, (1, 5, 10), neighbor_block_size),
             "semantic": semantic,
         })
 
@@ -177,7 +202,7 @@ def run_fidelity_evaluation(
         semantic["prediction_agreement_with_full"] = _accuracy(predictions, full_predictions)
         noise.append({
             "sigma": sigma,
-            "neighbors": _neighbor_metrics(train, test, train, perturbed[test_mask], (1, 5, 10)),
+            "neighbors": _neighbor_metrics(train, test, train, perturbed[test_mask], (1, 5, 10), neighbor_block_size),
             "semantic": semantic,
         })
 
@@ -185,6 +210,7 @@ def run_fidelity_evaluation(
         "schema_version": 1,
         "experiment": "balanced-multimodal-fidelity-stress-test",
         "protocol": "deterministic stratified holdout within every label/modality group; PCA fit on training only",
+        "scaling": {"max_geometry_pairs": max_geometry_pairs, "neighbor_block_size": neighbor_block_size},
         "examples": len(vectors), "train_examples": int(train_mask.sum()), "test_examples": int(test_mask.sum()),
         "labels": classes.tolist(), "modalities": np.unique(modalities).tolist(),
         "embedding_dimensions": vectors.shape[1], "pca_train_rank": rank,
