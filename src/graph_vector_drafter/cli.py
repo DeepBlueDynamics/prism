@@ -72,6 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
     train_drafter.add_argument("--prefix-tokens", type=int, default=8)
     train_drafter.add_argument("--seed", type=int, default=42)
     train_drafter.add_argument("--max-length", type=int, default=384)
+    train_drafter.add_argument("--work-id", action="append", dest="work_ids",
+                               help="train only this work_id; repeat for multiple works")
     train_drafter.add_argument("--mock-lm", action="store_true", help="use a small mock model and tokenizer for offline testing")
     crossmodal = sub.add_parser("crossmodal-evaluate", help="evaluate aligned text/image/audio embeddings")
     crossmodal.add_argument("manifest", help="JSON fixture manifest")
@@ -93,6 +95,17 @@ def build_parser() -> argparse.ArgumentParser:
     compression.add_argument("--dimensions", default="8,16,32,64,128,256,384,512,768")
     compression.add_argument("--regularization", type=float, default=1e-2)
     compression.add_argument("--outlier-percentile", type=float, default=95.0)
+    fidelity = sub.add_parser("fidelity-evaluate", help="stress-test geometry, neighborhoods, decoding, quantization, and noise")
+    fidelity.add_argument("manifest")
+    fidelity.add_argument("embeddings")
+    fidelity.add_argument("output", help="JSON report destination")
+    fidelity.add_argument("--dimensions", default="8,16,32,64,128,256,384,512,768")
+    fidelity.add_argument("--seed", type=int, default=42)
+    fidelity.add_argument("--test-fraction", type=float, default=0.2)
+    fidelity.add_argument("--regularization", type=float, default=1e-2)
+    fidelity.add_argument("--outlier-percentile", type=float, default=95.0)
+    fidelity.add_argument("--max-geometry-pairs", type=int, default=200_000)
+    fidelity.add_argument("--neighbor-block-size", type=int, default=256)
     stats = sub.add_parser("stats", help="show index statistics")
     stats.add_argument("index")
     return parser
@@ -164,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed,
             max_length=args.max_length,
             mock_lm=args.mock_lm,
+            work_ids=args.work_ids,
         )
         print(json.dumps(report.get("final_metrics", {}), indent=2))
     elif args.command == "crossmodal-evaluate":
@@ -188,6 +202,18 @@ def main(argv: list[str] | None = None) -> int:
             dimensions=[int(value) for value in args.dimensions.split(",")],
             regularization=args.regularization,
             outlier_percentile=args.outlier_percentile,
+        )
+        print(json.dumps(report, indent=2))
+    elif args.command == "fidelity-evaluate":
+        from .fidelity import run_fidelity_evaluation
+        report = run_fidelity_evaluation(
+            args.manifest, args.embeddings, args.output,
+            dimensions=[int(value) for value in args.dimensions.split(",")],
+            seed=args.seed, test_fraction=args.test_fraction,
+            regularization=args.regularization,
+            outlier_percentile=args.outlier_percentile,
+            max_geometry_pairs=args.max_geometry_pairs,
+            neighbor_block_size=args.neighbor_block_size,
         )
         print(json.dumps(report, indent=2))
     else:

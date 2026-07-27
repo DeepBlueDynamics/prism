@@ -7,7 +7,7 @@ import os
 import random
 import time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 import numpy as np
 import torch
@@ -130,6 +130,7 @@ def train_vector_drafter(
     seed: int = 42,
     max_length: int = 384,
     mock_lm: bool = False,
+    work_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     set_seed(seed)
     output_dir = Path(output_dir)
@@ -149,35 +150,48 @@ def train_vector_drafter(
         metadata = doc.get("metadata", {})
         work_id = metadata.get("work_id")
         title = metadata.get("title")
-        if work_id == "dumas-monte-cristo" or title == "The Count of Monte Cristo":
+        if not work_ids or work_id in set(work_ids):
             train_data.append({
                 "id": doc["id"],
                 "text": doc["text"],
                 "coordinate": coordinates[i],
                 "chapter": metadata.get("chapter", ""),
+                "source_group": metadata.get("source_group", metadata.get("chapter", "")),
+                "split": metadata.get("split"),
+                "work_id": work_id,
             })
 
     if not train_data:
-        raise ValueError("No documents matching 'The Count of Monte Cristo' found in GVD index manifest.")
+        raise ValueError("No documents matched the requested training corpus/work IDs.")
 
     # 2. Split train/validation by chapter
-    unique_chapters = sorted(list(set(item["chapter"] for item in train_data if item["chapter"])))
-    if not unique_chapters:
+    declared_splits = {item["split"] for item in train_data if item["split"]}
+    if declared_splits:
+        unsupported = declared_splits - {"train", "validation", "test"}
+        if unsupported:
+            raise ValueError(f"unsupported declared splits: {sorted(unsupported)}")
+        train_items = [item for item in train_data if item["split"] == "train"]
+        val_items = [item for item in train_data if item["split"] == "validation"]
+        train_chapters = sorted({item["source_group"] for item in train_items})
+        val_chapters = sorted({item["source_group"] for item in val_items})
+    else:
+        unique_chapters = sorted(list(set(item["chapter"] for item in train_data if item["chapter"])))
+        if not unique_chapters:
         # Fallback if no chapter metadata is present (split by item ID)
-        unique_chapters = sorted(list(set(item["id"] for item in train_data)))
+            unique_chapters = sorted(list(set(item["id"] for item in train_data)))
 
-    train_chapters = []
-    val_chapters = []
-    for ch in unique_chapters:
-        h = hashlib.sha256(ch.encode("utf-8")).hexdigest()
-        if int(h[:8], 16) / 0xffffffff < 0.8:
-            train_chapters.append(ch)
-        else:
-            val_chapters.append(ch)
+        train_chapters = []
+        val_chapters = []
+        for ch in unique_chapters:
+            h = hashlib.sha256(ch.encode("utf-8")).hexdigest()
+            if int(h[:8], 16) / 0xffffffff < 0.8:
+                train_chapters.append(ch)
+            else:
+                val_chapters.append(ch)
 
     # Assign items to splits
-    train_items = [item for item in train_data if item["chapter"] in train_chapters]
-    val_items = [item for item in train_data if item["chapter"] in val_chapters]
+        train_items = [item for item in train_data if item["chapter"] in train_chapters]
+        val_items = [item for item in train_data if item["chapter"] in val_chapters]
 
     # Handle edge case where splits are empty
     if not train_items:
