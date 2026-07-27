@@ -1,0 +1,5 @@
+{"query": "How does PCA compress embeddings?", "relevant_doc_ids": ["pca", "residual"]}
+{"query": "What is a community centroid?", "relevant_doc_ids": ["centroid", "community"]}
+{"query": "How to connect a vector to its closest neighbors?", "relevant_doc_ids": ["knn"]}
+{"query": "What is a dense alignment projection?", "relevant_doc_ids": ["projection", "prefix"]}
+{"query": "Zeuglodon ZX-194", "relevant_doc_ids": ["rare"]}

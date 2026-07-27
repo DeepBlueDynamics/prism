@@ -1,0 +1,18 @@
+[Unit]
+Description=GVD on-policy corpus generation and drafter acceptance evaluation
+After=docker.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kordl/searchv2
+ExecStartPre=/bin/bash -c 'until curl -fsS http://localhost:22343/v1/models >/dev/null; do sleep 10; done'
+ExecStart=/home/kordl/searchv2/.venv/bin/gvd generate-on-policy books-index labeled_queries.jsonl on-policy-books.jsonl --model gemma4-e4b --api-base http://localhost:22343/v1 --timeout 600 --max-evidence-chars 6000 --max-tokens 2048 --resume
+ExecStartPost=/home/kordl/searchv2/.venv/bin/gvd draft-evaluate on-policy-books.jsonl --output drafter-report.json
+ExecStartPost=/sbin/shutdown -h now
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

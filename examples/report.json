@@ -1,0 +1,51 @@
+{
+  "query_evaluation": {
+    "num_queries": 5,
+    "metrics": {
+      "recall_at_1": 0.4,
+      "recall_at_3": 0.7,
+      "recall_at_5": 0.7,
+      "mrr": 0.8,
+      "ndcg_at_5": 0.6488153892673832
+    }
+  },
+  "community_evaluation": {
+    "num_documents_evaluated": 7,
+    "purity": 0.42857142857142855,
+    "normalized_mutual_information": 0.3800920111324276,
+    "adjusted_rand_index": -0.06060606060606061
+  },
+  "clustering_stability": {
+    "seeds_evaluated": [
+      42,
+      100,
+      200,
+      300,
+      400
+    ],
+    "mean_pairwise_adjusted_rand_index": 1.0
+  },
+  "pca_ablation": {
+    "top_k_overlap_jaccard_at_5": 0.619047619047619,
+    "raw_space_metrics": {
+      "recall_at_1": 0.3,
+      "recall_at_3": 0.9,
+      "recall_at_5": 0.9,
+      "mrr": 0.7,
+      "ndcg_at_5": 0.7261859507142916
+    },
+    "pca_space_metrics": {
+      "recall_at_1": 0.4,
+      "recall_at_3": 0.7,
+      "recall_at_5": 0.9,
+      "mrr": 0.7666666666666666,
+      "ndcg_at_5": 0.7330127141653981
+    }
+  },
+  "outlier_evaluation": {
+    "num_documents_evaluated": 9,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1_score": 0.0
+  }
+}

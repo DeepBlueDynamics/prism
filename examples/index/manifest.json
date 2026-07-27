@@ -1,0 +1,90 @@
+{
+  "config": {
+    "embedding_provider": "hashing",
+    "embedding_model": "gemini-embedding-2",
+    "embedding_task_name": "question answering",
+    "embedding_dimensions": 64,
+    "pca_dimensions": 3,
+    "outlier_percentile": 80.0,
+    "knn_k": 8,
+    "community_iterations": 30,
+    "sparse_top_k": 5,
+    "dense_top_k": 5,
+    "outlier_route_threshold": 0.25,
+    "random_seed": 42
+  },
+  "documents": [
+    {
+      "id": "pca",
+      "text": "Principal component analysis compresses correlated embedding dimensions while preserving the directions of greatest variance.",
+      "metadata": {
+        "topic": "ml",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "residual",
+      "text": "PCA reconstruction residuals measure information not represented by the retained principal components.",
+      "metadata": {
+        "topic": "ml",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "knn",
+      "text": "A k-nearest-neighbor graph connects each vector to its closest neighbors under a selected distance metric.",
+      "metadata": {
+        "topic": "graph",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "community",
+      "text": "Community detection partitions a graph into groups with dense internal connectivity and sparse external links.",
+      "metadata": {
+        "topic": "graph",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "centroid",
+      "text": "A community centroid is the mean coordinate of all document vectors assigned to that graph partition.",
+      "metadata": {
+        "topic": "graph",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "projection",
+      "text": "A dense alignment projection maps continuous input vectors into a language model's hidden embedding width.",
+      "metadata": {
+        "topic": "generation",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "prefix",
+      "text": "Projected vectors can be injected as learned prefix embeddings before ordinary prompt token embeddings.",
+      "metadata": {
+        "topic": "generation",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "verification",
+      "text": "Grounded generation should cite retrieved evidence and reject unsupported statements rather than claiming guaranteed truth.",
+      "metadata": {
+        "topic": "safety",
+        "is_outlier": false
+      }
+    },
+    {
+      "id": "rare",
+      "text": "Zeuglodon paleobiology specimen ZX-194 is handled through an exact sparse metadata route.",
+      "metadata": {
+        "topic": "isolated",
+        "is_outlier": true
+      }
+    }
+  ]
+}
